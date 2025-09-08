@@ -1,0 +1,321 @@
+{
+  "last_node_id": 22,
+  "last_link_id": 37,
+  "nodes": [
+    {
+      "id": 1, 
+      "type": "LoadImage", 
+      "pos": [100, 100], 
+      "size": {"0": 180, "1": 110}, 
+      "flags": {}, 
+      "order": 0, 
+      "mode": 0, 
+      "inputs": {}, 
+      "outputs": [
+        {"name": "IMAGE", "type": "IMAGE", "links": [1], "slot_index": 0}
+      ], 
+      "properties": {
+        "Node name for S&R": "LoadImage",
+        "image": "example_image.png",
+        "thumbnail": "..."
+      }
+    },
+    {
+      "id": 2, 
+      "type": "CLIPVisionLoader", 
+      "pos": [100, 250], 
+      "size": {"0": 180, "1": 46}, 
+      "flags": {}, 
+      "order": 1, 
+      "mode": 0, 
+      "inputs": {}, 
+      "outputs": [
+        {"name": "CLIP_VISION", "type": "CLIP_VISION", "links": [2], "slot_index": 0}
+      ], 
+      "properties": {"Node name for S&R": "CLIPVisionLoader"}
+    },
+    {
+      "id": 3, 
+      "type": "VAELoader", 
+      "pos": [100, 350], 
+      "size": {"0": 180, "1": 46}, 
+      "flags": {}, 
+      "order": 2, 
+      "mode": 0, 
+      "inputs": {}, 
+      "outputs": [
+        {"name": "VAE", "type": "VAE", "links": [3, 9], "slot_index": 0}
+      ], 
+      "properties": {
+        "Node name for S&R": "VAELoader",
+        "vae_name": "vae-ft-mse-840000-ema-pruned.safetensors"
+      }
+    },
+    {
+      "id": 4, 
+      "type": "StableZero123_Conditioning_Optimized", 
+      "pos": [350, 200], 
+      "size": {"0": 300, "1": 300}, 
+      "flags": {}, 
+      "order": 3, 
+      "mode": 0, 
+      "inputs": {
+        "clip_vision": [2, 0], 
+        "init_image": [1, 0], 
+        "vae": [3, 0], 
+        "width": [512], 
+        "height": [512], 
+        "batch_size": [1], 
+        "elevation": [0], 
+        "azimuth": [0], 
+        "preset_view": ["none"]
+      }, 
+      "outputs": [
+        {"name": "positive", "type": "CONDITIONING", "links": [4], "slot_index": 0},
+        {"name": "negative", "type": "CONDITIONING", "links": [5], "slot_index": 1},
+        {"name": "latent", "type": "LATENT", "links": [6], "slot_index": 2}
+      ], 
+      "properties": {"Node name for S&R": "StableZero123_Conditioning_Optimized"}
+    },
+    {
+      "id": 5, 
+      "type": "CheckpointLoaderSimple", 
+      "pos": [350, 400], 
+      "size": {"0": 180, "1": 58}, 
+      "flags": {}, 
+      "order": 4, 
+      "mode": 0, 
+      "inputs": {}, 
+      "outputs": [
+        {"name": "MODEL", "type": "MODEL", "links": [7], "slot_index": 0},
+        {"name": "CLIP", "type": "CLIP", "links": [8], "slot_index": 1},
+        {"name": "VAE", "type": "VAE", "links": [], "slot_index": 2}
+      ], 
+      "properties": {
+        "Node name for S&R": "CheckpointLoaderSimple",
+        "ckpt_name": "model.safetensors"
+      }
+    },
+    {
+      "id": 6, 
+      "type": "KSampler", 
+      "pos": [600, 250], 
+      "size": {"0": 210, "1": 250}, 
+      "flags": {}, 
+      "order": 5, 
+      "mode": 0, 
+      "inputs": {
+        "model": [5, 0], 
+        "positive": [4, 0], 
+        "negative": [4, 1], 
+        "latent_image": [4, 2], 
+        "seed": [123456], 
+        "steps": [20], 
+        "cfg": [7.0], 
+        "sampler_name": ["dpmpp_2m"], 
+        "scheduler": ["karras"], 
+        "denoise": [1.0]
+      }, 
+      "outputs": [
+        {"name": "LATENT", "type": "LATENT", "links": [10], "slot_index": 0}
+      ], 
+      "properties": {"Node name for S&R": "KSampler"}
+    },
+    {
+      "id": 7, 
+      "type": "VAEDecode", 
+      "pos": [850, 250], 
+      "size": {"0": 140, "1": 60}, 
+      "flags": {}, 
+      "order": 6, 
+      "mode": 0, 
+      "inputs": {
+        "samples": [6, 0], 
+        "vae": [3, 0]
+      }, 
+      "outputs": [
+        {"name": "IMAGE", "type": "IMAGE", "links": [11, 15], "slot_index": 0}
+      ], 
+      "properties": {"Node name for S&R": "VAEDecode"}
+    },
+    {
+      "id": 8, 
+      "type": "PreviewImage", 
+      "pos": [1050, 250], 
+      "size": {"0": 210, "1": 250}, 
+      "flags": {}, 
+      "order": 7, 
+      "mode": 0, 
+      "inputs": {"image": [7, 0]}, 
+      "outputs": [], 
+      "properties": {"Node name for S&R": "PreviewImage"}
+    },
+    {
+      "id": 9, 
+      "type": "StableZero123_Conditioning_Batched_Optimized", 
+      "pos": [350, 650], 
+      "size": {"0": 300, "1": 300}, 
+      "flags": {}, 
+      "order": 8, 
+      "mode": 0, 
+      "inputs": {
+        "clip_vision": [2, 0], 
+        "init_image": [1, 0], 
+        "vae": [3, 0], 
+        "width": [512], 
+        "height": [512], 
+        "batch_size": [8], 
+        "elevation": [0], 
+        "azimuth": [0], 
+        "elevation_batch_increment": [0], 
+        "azimuth_batch_increment": [45], 
+        "view_sequence": ["360_loop"]
+      }, 
+      "outputs": [
+        {"name": "positive", "type": "CONDITIONING", "links": [12], "slot_index": 0},
+        {"name": "negative", "type": "CONDITIONING", "links": [13], "slot_index": 1},
+        {"name": "latent", "type": "LATENT", "links": [14], "slot_index": 2}
+      ], 
+      "properties": {"Node name for S&R": "StableZero123_Conditioning_Batched_Optimized"}
+    },
+    {
+      "id": 10, 
+      "type": "KSampler", 
+      "pos": [600, 650], 
+      "size": {"0": 210, "1": 250}, 
+      "flags": {}, 
+      "order": 9, 
+      "mode": 0, 
+      "inputs": {
+        "model": [5, 0], 
+        "positive": [9, 0], 
+        "negative": [9, 1], 
+        "latent_image": [9, 2], 
+        "seed": [654321], 
+        "steps": [20], 
+        "cfg": [7.0], 
+        "sampler_name": ["dpmpp_2m"], 
+        "scheduler": ["karras"], 
+        "denoise": [1.0]
+      }, 
+      "outputs": [
+        {"name": "LATENT", "type": "LATENT", "links": [16], "slot_index": 0}
+      ], 
+      "properties": {"Node name for S&R": "KSampler"}
+    },
+    {
+      "id": 11, 
+      "type": "VAEDecode", 
+      "pos": [850, 650], 
+      "size": {"0": 140, "1": 60}, 
+      "flags": {}, 
+      "order": 10, 
+      "mode": 0, 
+      "inputs": {
+        "samples": [10, 0], 
+        "vae": [3, 0]
+      }, 
+      "outputs": [
+        {"name": "IMAGE", "type": "IMAGE", "links": [17], "slot_index": 0}
+      ], 
+      "properties": {"Node name for S&R": "VAEDecode"}
+    },
+    {
+      "id": 12, 
+      "type": "PreviewImage", 
+      "pos": [1050, 650], 
+      "size": {"0": 210, "1": 250}, 
+      "flags": {}, 
+      "order": 11, 
+      "mode": 0, 
+      "inputs": {"image": [11, 0]}, 
+      "outputs": [], 
+      "properties": {"Node name for S&R": "PreviewImage"}
+    },
+    {
+      "id": 13, 
+      "type": "Load3D", 
+      "pos": [100, 900], 
+      "size": {"0": 180, "1": 130}, 
+      "flags": {}, 
+      "order": 12, 
+      "mode": 0, 
+      "inputs": {}, 
+      "outputs": [
+        {"name": "IMAGE", "type": "IMAGE", "links": [18], "slot_index": 0},
+        {"name": "MASK", "type": "MASK", "links": [], "slot_index": 1},
+        {"name": "MODEL_PATH", "type": "STRING", "links": [19], "slot_index": 2}
+      ], 
+      "properties": {
+        "Node name for S&R": "Load3D",
+        "model_file": "example_model.glb",
+        "camera_type": ["perspective"],
+        "fov": [60],
+        "distance": [5],
+        "elevation": [30],
+        "azimuth": [45],
+        "resolution": [512],
+        "enable_materials": [true],
+        "enable_lighting": [true],
+        "background_color": ["#ffffff"],
+        "thumbnail": "..."
+      }
+    },
+    {
+      "id": 14, 
+      "type": "Export3DModel", 
+      "pos": [350, 900], 
+      "size": {"0": 250, "1": 180}, 
+      "flags": {}, 
+      "order": 13, 
+      "mode": 0, 
+      "inputs": {
+        "model_file": [13, 2],
+        "export_format": ["glb"],
+        "export_path": ["exports/"],
+        "filename": ["exported_model"]
+      }, 
+      "outputs": [
+        {"name": "exported_path", "type": "STRING", "links": [20], "slot_index": 0}
+      ], 
+      "properties": {"Node name for S&R": "Export3DModel"}
+    },
+    {
+      "id": 15, 
+      "type": "PreviewImage", 
+      "pos": [550, 900], 
+      "size": {"0": 210, "1": 250}, 
+      "flags": {}, 
+      "order": 14, 
+      "mode": 0, 
+      "inputs": {"image": [13, 0]}, 
+      "outputs": [], 
+      "properties": {"Node name for S&R": "PreviewImage"}
+    }
+  ],
+  "links": [
+    [1, 1, 0, 4, 2, 0],
+    [2, 2, 0, 4, 0, 0],
+    [3, 3, 0, 4, 1, 0],
+    [4, 4, 0, 6, 1, 0],
+    [5, 4, 1, 6, 2, 0],
+    [6, 4, 2, 6, 3, 0],
+    [7, 5, 0, 6, 0, 0],
+    [8, 5, 1, 0, 0, 0],
+    [9, 3, 0, 7, 1, 0],
+    [10, 6, 0, 7, 0, 0],
+    [11, 7, 0, 8, 0, 0],
+    [12, 9, 0, 10, 1, 0],
+    [13, 9, 1, 10, 2, 0],
+    [14, 9, 2, 10, 3, 0],
+    [15, 7, 0, 0, 0, 0],
+    [16, 10, 0, 11, 0, 0],
+    [17, 11, 0, 12, 0, 0],
+    [18, 13, 0, 15, 0, 0],
+    [19, 13, 2, 14, 0, 0],
+    [20, 14, 0, 0, 0, 0]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {"color_theme": "dark"}
+}

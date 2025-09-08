@@ -1,0 +1,50 @@
+# 忽略Python编译文件
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 忽略模型文件
+HuggingFaceHub/
+models/
+
+# 忽略Python虚拟环境
+python_embeded/
+venv/
+.env/
+
+# 忽略Windows系统文件
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# 忽略IDE配置文件
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# 忽略日志文件
+*.log
+
+# 忽略临时文件
+*.tmp
+*.temp
+.cache/
+
+# 忽略构建文件
+build/
+dist/
+
+# 忽略测试结果
+.coverage
+coverage.xml
+*.cover
+
+# 保留ComfyUI目录中的核心代码
+!ComfyUI/
+!ComfyUI/*
+
+# 保留工作流文件
+!workflow_*.json
