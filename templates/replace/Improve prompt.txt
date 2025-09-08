@@ -1,1 +1,1 @@
-Take the prompt {prompt} and improve it.
+Take the prompt {prompt} and improve it. If the prompt is related to industrial design, mechanical parts, engineering, or 3D objects, include detailed three-view technical drawings (front view, side view, top view) with precise dimensions and technical annotations to make it suitable for 3D modeling reference.
