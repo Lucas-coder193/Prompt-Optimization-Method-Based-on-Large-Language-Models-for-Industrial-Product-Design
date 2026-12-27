@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
-from studio import download, models, runtime
+from studio import download, image_worker, models, runtime
 from studio.server import app
 
 
@@ -78,6 +78,35 @@ class ImageRouting(unittest.TestCase):
                     self.assertNotIn("checkpoint", options)
                     for role in ("vae", "encoder", "diffusion"):
                         self.assertEqual(Path(options[role]).parent, download.MODELS)
+
+    def test_ming_uses_file_backed_encoder(self):
+        comfy = MagicMock()
+        torch = MagicMock()
+        comfy.utils.load_safetensors.return_value = ({"weight": 1}, {})
+        comfy.utils.convert_old_quants.return_value = ({"weight": 1}, {})
+        with patch.dict(sys.modules, {"comfy": comfy, "comfy.sd": comfy.sd, "torch": torch}):
+            for key, pipeline in models.PIPELINES.items():
+                image_worker.encode(dict(model=key, prompt="bottle", **pipeline.options()))
+        comfy.utils.load_safetensors.assert_called_once_with(
+            models.PIPELINES["ming"].options()["encoder"]
+        )
+        comfy.sd.load_text_encoder_state_dicts.assert_called_once()
+        self.assertEqual(comfy.sd.load_clip.call_count, 2)
+
+    def test_ming_attention_on_older_cuda(self):
+        spec = dict(model="ming", **models.PIPELINES["ming"].options())
+        comfy = MagicMock()
+        torch = MagicMock()
+        key = "layers.0.attention.comfy_attention.config"
+        for cuda in ("12.4", "13.0"):
+            torch.version.cuda = cuda
+            comfy.utils.load_safetensors.return_value = ({"layer.weight": 1, key: 2}, {"config": "ming"})
+            with patch.dict(sys.modules, {"comfy": comfy, "comfy.sd": comfy.sd, "torch": torch}):
+                image_worker.load_diffusion(spec)
+            args = comfy.sd.load_diffusion_model_state_dict.call_args
+            self.assertIn("layer.weight", args.args[0])
+            self.assertEqual(args.kwargs["metadata"], {"config": "ming"})
+            self.assertEqual(key in args.args[0], cuda == "13.0")
 
     def test_legacy_worker(self):
         with (

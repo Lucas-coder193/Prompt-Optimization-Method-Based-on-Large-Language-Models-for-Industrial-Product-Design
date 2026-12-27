@@ -63,7 +63,7 @@ macOS / Linux 把 Python 路径改为 `.venv/bin/python`。日常可用 `python 
 | [FLUX.2 Klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) | FP8，768 × 768，4 步 | 10.04 GB |
 | [Ming-Image 0.2 Design](https://huggingface.co/inclusionAI/Ming-Image-0.2-Design) | INT8，1024 × 1024，12 步 | 19.24 GB |
 
-安装新模型需要 Git、Windows 下原 SF3D 整合包的 Python 3.12 及其 CUDA 依赖。脚本将指定版本的 [ComfyUI](https://github.com/Comfy-Org/ComfyUI/tree/3640a9fa3db75e9cfc47a5f6f80e20f0ed6008ed) 和推理依赖安装到 `.studio/engine/`，不会改写原整合包。大模型会按文本编码、采样、图片解码三个阶段依次加载，8 GB 显存机器也需留足系统内存和虚拟内存。Ming 的文本编码器单独约 12.8 GB。
+安装新模型需要 Git、Windows 下原 SF3D 整合包的 Python 3.12 及其 CUDA 依赖。脚本将指定版本的 [ComfyUI](https://github.com/Comfy-Org/ComfyUI/tree/3640a9fa3db75e9cfc47a5f6f80e20f0ed6008ed) 和推理依赖安装到 `.studio/engine/`，不会改写原整合包。大模型会按文本编码、采样、图片解码三个阶段依次加载，8 GB 显存机器也需留足系统内存和虚拟内存。Ming 的文本编码器单独约 12.8 GB。工作台用只读映射按需加载 Ming 的文本编码器与主模型。在 CUDA 12 环境下，Ming 仍使用 INT8 权重，注意力计算交给 PyTorch。
 
 双击 `setup-models.bat` 安装全部新增模型，或按需运行以下任意一条命令。Z-Image 和 FLUX.2 共享 5.63 GB 的 Qwen3 文本编码器，三个模型的权重合计约 35.82 GB，建议预留至少 40 GB 磁盘空间。
 
@@ -108,7 +108,7 @@ macOS / Linux 把 Python 路径改为 `.venv/bin/python`。日常可用 `python 
 
 独立安装 GPU 后端需自行准备 [ComfyUI](https://github.com/Comfy-Org/ComfyUI)、[Stable Fast 3D](https://github.com/Stability-AI/stable-fast-3d) 的 Python 依赖、纹理烘焙与 UV 扩展，以及有权使用的模型。把 SF3D 代码放到上图的节点路径。推理进程以离线模式读取 Hugging Face 缓存，需要 SF3D、DINOv2 Large 和对应的 OpenCLIP 权重。初次使用智能抠图时，`rembg` 可下载 U²-Net 权重到本机缓存。仓库不分发这些模型和整合包，各自的许可条件仍然适用。
 
-已在 8 GB RTX 4070 Laptop、原有 ComfyUI、PyTorch 2.5.1 + CUDA 12.4 和 SD 1.5 检查点上运行。SD 1.5 使用 512 × 512、20 步、DPM++ 2M、Karras、CFG 6。每次推理结束释放子进程，降低常驻显存开销，代价是需要重新加载模型。显存不足时退出其他 GPU 程序并将纹理调到 512。指示灯仅代表检测到登录或相关文件。
+四个模型均已在 RTX 4070 Laptop 8 GB、16 GB 内存、PyTorch 2.5.1 + CUDA 12.4 环境下实际出图。SD 1.5 使用 512 × 512、20 步、DPM++ 2M、Karras、CFG 6。每次推理结束释放子进程，降低常驻显存开销，代价是需要重新加载模型。显存或内存不足时先关闭其他占用资源的程序。使用单图 AI 建模时还可将纹理调到 512。指示灯仅代表检测到登录或相关文件。
 
 ## 兼容原 Stable Diffusion WebUI
 

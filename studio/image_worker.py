@@ -7,8 +7,14 @@ import sys
 from pathlib import Path
 
 
-def initialize(engine, packages):
+def initialize(engine, packages, *, mapped=False):
     sys.path[:0] = [engine, packages]
+    if mapped:
+        # Register the file mapper before importing Comfy's storage modules.
+        import comfy_aimdo.control
+
+        if not comfy_aimdo.control.init():
+            raise RuntimeError("Ming-Image requires the ComfyUI file mapper")
     sys.argv = [
         sys.argv[0],
         "--disable-dynamic-vram",
@@ -58,21 +64,46 @@ def encode(spec):
     import comfy.sd
     import torch
 
-    clip = comfy.sd.load_clip(
-        ckpt_paths=[spec["encoder"]],
-        clip_type=comfy.sd.CLIPType[spec["clip_type"]],
-        model_options={"initial_device": torch.device("cpu")},
-    )
+    clip_type = comfy.sd.CLIPType[spec["clip_type"]]
+    options = {"initial_device": torch.device("cpu")}
+    if spec["model"] == "ming":
+        # Windows can commit a full copy of the 12.8 GB Ling checkpoint on open.
+        # Keep its expert weights in read-only, file-backed storage instead.
+        state, metadata = comfy.utils.load_safetensors(spec["encoder"])
+        state, _ = comfy.utils.convert_old_quants(state, model_prefix="", metadata=metadata)
+        clip = comfy.sd.load_text_encoder_state_dicts(
+            [state], clip_type=clip_type, model_options=options
+        )
+    else:
+        clip = comfy.sd.load_clip(
+            ckpt_paths=[spec["encoder"]], clip_type=clip_type, model_options=options
+        )
     return clip.encode_from_tokens_scheduled(clip.tokenize(spec["prompt"]))
+
+
+def load_diffusion(spec):
+    import comfy.sd
+    import torch
+
+    if spec["model"] != "ming":
+        return comfy.sd.load_diffusion_model(spec["diffusion"])
+
+    state, metadata = comfy.utils.load_safetensors(spec["diffusion"])
+    # The checkpoint requests CUDA 13 attention even when the engine has
+    # disabled those kernels. Keep INT8 weights and use PyTorch SDPA on CUDA 12.
+    if int(torch.version.cuda.split(".")[0]) < 13:
+        for key in list(state):
+            if key.endswith(".comfy_attention.config"):
+                del state[key]
+    return comfy.sd.load_diffusion_model_state_dict(state, metadata=metadata)
 
 
 def denoise(spec, positive):
     import comfy.sample
-    import comfy.sd
     import torch
     from comfy_extras import nodes_flux, nodes_model_advanced
 
-    model = comfy.sd.load_diffusion_model(spec["diffusion"])
+    model = load_diffusion(spec)
     side, steps, seed = spec["size"], spec["steps"], spec["seed"]
     sigmas = None
     if spec["model"] == "z-image":
@@ -125,12 +156,13 @@ def decode(spec, samples):
 def main():
     engine, packages, output = sys.argv[1:]
     logging.basicConfig(level=logging.INFO)
-    initialize(engine, packages)
     if output == "--probe":
+        initialize(engine, packages, mapped=True)
         return
+    spec = json.load(sys.stdin)
+    initialize(engine, packages, mapped=spec["model"] == "ming")
     import torch
 
-    spec = json.load(sys.stdin)
     with torch.inference_mode():
         logging.info("Encoding prompt")
         positive = encode(spec)
