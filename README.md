@@ -2,7 +2,7 @@
 
 从中文设计需求生成产品参考图，再把单张照片或三张正交轮廓转换为可旋转、可导出的概念模型。工作台仅在本机运行，原有 AUTOMATIC1111 扩展仍可单独使用。
 
-这是 2024 年大学生创新训练计划《面向工业产品的基于大语言模型的提示词优化生成方法》的独立应用版本。[原插件](https://github.com/Lucas-coder193/Prompt-Optimization-Method-Based-on-Large-Language-Models-for-Industrial-Product-Design/tree/main)和[早期 3D 工作流](https://github.com/Lucas-coder193/Prompt-Optimization-Method-Based-on-Large-Language-Models-for-Industrial-Product-Design/tree/3D-transform)分别保留在原分支。
+这是 2024 年大学生创新训练计划《面向工业产品的基于大语言模型的提示词优化生成方法》的独立应用版本。可查看[原插件的历史版本](https://github.com/Lucas-coder193/Prompt-Optimization-Method-Based-on-Large-Language-Models-for-Industrial-Product-Design/tree/089e460ff938adac44df7f5487ca10698b443662)和[早期 3D 工作流](https://github.com/Lucas-coder193/Prompt-Optimization-Method-Based-on-Large-Language-Models-for-Industrial-Product-Design/tree/3D-transform)。
 
 ## 用两分钟试一下
 
