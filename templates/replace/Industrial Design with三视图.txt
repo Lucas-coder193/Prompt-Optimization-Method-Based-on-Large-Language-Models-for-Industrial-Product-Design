@@ -1,14 +1,1 @@
-Generate a detailed prompt for industrial design with three-view engineering drawings of {prompt}.
-
-The prompt must include:
-1. A professional and detailed description of the industrial design object
-2. Three-view engineering drawings (front view, side view, top view) with precise dimensions and proportions
-3. Clear technical details and specifications
-4. High level of realism and engineering accuracy
-5. Professional lighting for technical visualization
-6. Sharp focus and high resolution for detailed viewing
-
-The prompt should be in English and formatted for Stable Diffusion to generate high-quality technical drawings suitable for 3D modeling reference.
-
-Example structure:
-"Professional industrial design drawing of [object], highly detailed technical illustration with three orthogonal views (front view, right side view, top view), precise dimensions, technical annotations, engineering blueprints style, clean background, professional lighting, high resolution, hyper detailed, sharp focus, realistic rendering"
+Describe one consistent product for orthographic reference. Preserve shape, material, relative proportions, and assembly features. Leave camera directions to the renderer. Product brief: {prompt}

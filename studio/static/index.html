@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>形序 · Form Studio</title>
+    <link rel="stylesheet" href="/static/studio.css" />
+    <script type="importmap">
+      { "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }
+    </script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 34 34" width="32" height="32">
+          <path fill="#ed5926" d="M2 9 17 1l15 8-15 8zM2 13l13 7v13L2 26zM19 20l13-7v6l-13 7z" /></svg
+        >形序 <span>Form Studio</span>
+      </div>
+      <div class="health">
+        <span id="codex">ChatGPT</span><span id="sd">Stable Diffusion</span><span id="sf3d">SF3D</span>
+      </div>
+      <button class="icon" id="help" title="使用指南" aria-label="使用指南" data-icon="help"></button>
+    </header>
+    <main>
+      <aside>
+        <nav class="tabs">
+          <button data-tab="design" data-icon="pen">设计出图</button
+          ><button class="active" data-tab="build" data-icon="box">图片建模</button>
+        </nav>
+        <section id="design" hidden>
+          <h2>设计需求</h2>
+          <textarea id="brief" rows="3" maxlength="4000" placeholder="描述产品用途、形态、材质和颜色">
+一只通勤保温瓶，橘色磨砂铝合金瓶身，银色瓶颈，深灰防滑旋盖。</textarea
+          >
+          <button id="optimize" class="wide" data-icon="spark">使用 ChatGPT 优化</button>
+          <p class="hint">仅点击时通过本机 Codex 发送文字，使用 ChatGPT 额度。也可直接编辑下方英文。</p>
+          <h2>产品提示词</h2>
+          <textarea id="prompt" rows="4" maxlength="4000" lang="en">
+A single tall cylindrical insulated water bottle, matte tangerine aluminum body, brushed silver neck, dark graphite screw cap, rubber base</textarea
+          >
+          <div class="fields">
+            <label
+              >出图角度<select id="angle">
+                <option value="product">四分之三视角</option>
+                <option value="front">正面</option>
+                <option value="right">右侧</option>
+                <option value="top">俯视</option>
+              </select></label
+            >
+            <label
+              >随机种子
+              <div class="inline">
+                <input id="seed" type="number" min="0" max="4294967295" value="4821" /><button
+                  id="rand"
+                  class="icon"
+                  title="随机"
+                  data-icon="dice"
+                ></button></div
+            ></label>
+          </div>
+          <button id="render" class="primary wide" data-icon="image">生成产品图</button>
+          <p class="hint" id="checkpoint"></p>
+          <div id="renders"></div>
+        </section>
+        <section id="build">
+          <h2>建模方式</h2>
+          <div id="methods">
+            <button data-mode="sf3d" data-icon="box">单图 AI</button>
+            <button data-mode="lathe" class="active" data-icon="lathe">旋转体</button>
+            <button data-mode="hull" data-icon="layers">三视图</button>
+          </div>
+          <p id="about" class="hint"></p>
+          <h2>参考图<button id="sample" class="link">加载示例</button></h2>
+          <div id="sources">
+            <button class="drop" data-slot="front">
+              <img src="/example" alt="正面" /><span>点击或拖入图片</span>
+            </button>
+            <button class="drop" data-slot="right" hidden>
+              <img alt="右视图" hidden /><span>右侧</span>
+            </button>
+            <button class="drop" data-slot="top" hidden><img alt="俯视图" hidden /><span>顶部</span></button>
+          </div>
+          <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden />
+          <div class="source-actions">
+            <button class="link" id="upload" data-icon="upload">更换图片</button>
+            <button class="link" id="cutout" data-icon="cut">智能抠图</button>
+            <button class="link" id="undo" hidden>恢复原图</button>
+          </div>
+          <hr />
+          <h2>模型参数</h2>
+          <div class="fields">
+            <label
+              >目标高度
+              <div class="inline">
+                <input type="number" id="height" value="203" min="1" max="10000" step="any" /><span>mm</span>
+              </div></label
+            >
+            <label id="density"
+              >网格精度<select id="resolution">
+                <option value="96">快速 · 96</option>
+                <option value="160" selected>标准 · 160</option>
+                <option value="224">精细 · 224</option>
+              </select></label
+            >
+            <label id="bake" hidden
+              >纹理分辨率<select id="texture">
+                <option value="512">512 px</option>
+                <option value="1024" selected>1024 px</option>
+                <option value="2048">2048 px</option>
+              </select></label
+            >
+          </div>
+          <label id="smart" hidden
+            ><input type="checkbox" id="autosplit" checked /> 自动抠图（透明图跳过）</label
+          >
+          <label id="support" hidden
+            ><input type="checkbox" id="levelBase" checked /> 自动校平底面（适合平底产品）</label
+          >
+          <label class="range"
+            >纯色背景容差 <output id="level">34</output
+            ><input id="threshold" type="range" min="5" max="150" value="34"
+          /></label>
+          <div id="inspect">
+            <button class="link" id="mask">检查轮廓</button
+            ><span class="hint">透明 PNG 优先使用透明通道</span>
+          </div>
+          <button class="primary wide" id="generate" data-icon="box">生成 3D 模型</button>
+        </section>
+        <div role="alert" id="error" hidden></div>
+      </aside>
+      <article>
+        <div id="stage">
+          <div class="caption">
+            <div class="eyebrow" id="modelLabel">SAMPLE / 01</div>
+            <h1 id="title">随行保温瓶</h1>
+            <small id="subtitle">旋转体 · 示例模型</small>
+          </div>
+          <div id="tools" class="floating">
+            <button class="icon" id="rotate" data-icon="play" title="自动旋转"></button>
+            <button class="icon" id="wire" data-icon="wire" title="线框模式"></button>
+            <button class="icon" id="reset" data-icon="fit" title="适应窗口"></button>
+            <button class="icon" id="shot" data-icon="camera" title="保存当前视图 PNG"></button>
+          </div>
+          <div id="shadow"></div>
+          <div id="viewport"></div>
+          <div id="dimension"><span></span></div>
+          <div id="views" class="floating">
+            <button data-view="default" class="active">立体</button><button data-view="front">正视</button
+            ><button data-view="right">右视</button><button data-view="top">俯视</button>
+          </div>
+          <div class="guide">左键旋转　·　滚轮缩放　·　右键平移</div>
+          <div id="imageView" hidden>
+            <img alt="当前产品图" />
+            <div class="floating">
+              <button id="back">返回模型</button><a id="saveImg" download="product.png">保存图片</a
+              ><button id="useImg">用于建模 →</button>
+            </div>
+          </div>
+          <div id="busy" hidden><span></span><b></b><time></time></div>
+        </div>
+        <footer>
+          <div><small>外形尺寸 · 宽 × 高 × 深</small><strong id="dims">—</strong></div>
+          <div><small>三角面</small><strong id="faces">—</strong></div>
+          <div><small>网格检测</small><strong id="check">—</strong></div>
+          <div id="export">
+            <select id="format" aria-label="文件格式">
+              <option>GLB</option>
+              <option>STL</option></select
+            ><button id="download" data-icon="download" title="保存到项目下的 exports 文件夹">
+              导出模型
+            </button>
+          </div>
+        </footer>
+        <div id="report" hidden></div>
+        <div id="saved" role="status" hidden>
+          <span></span><a id="copy" download>浏览器下载</a>
+          <button class="icon" id="hideSaved" title="收起" data-icon="close"></button>
+        </div>
+      </article>
+    </main>
+    <dialog id="manual">
+      <button class="icon" id="close" data-icon="close" title="关闭"></button>
+      <h1>从产品概念到模型</h1>
+      <h2>01　设计出图</h2>
+      <p>
+        可直接输入英文，或用 ChatGPT
+        把中文需求改写成产品描述。点击生成后，图片留在本机。固定种子有助于对比方案，不能保证多张图的几何一致。
+      </p>
+      <h2>02　选择合适的建模方式</h2>
+      <p>
+        单图 AI 适合一件完整产品的斜视图。复杂背景请先智能抠图，首次使用可能下载 U²-Net
+        权重。瓶罐、旋钮等轴对称产品可用正面图旋转成型。
+      </p>
+      <p>
+        三视图使用无标注的正交轮廓。右图的正面朝左，顶图的正面朝下。请分别上传三张图片。模型无法推断隐藏内腔。
+      </p>
+      <h2>03　检查并导出</h2>
+      <p>
+        输入目标高度以等比标定，尺寸来自你的设定。用正视、右视、俯视与相机按钮可保存同一模型的投影。GLB
+        保留材质，STL 以毫米导出几何。点击导出模型可保存到项目的 exports 目录，请在关闭程序前保存文件。
+      </p>
+      <p class="hint">仅限本机使用 · 指示灯显示本地登录和文件检测结果 · 概念模型需经工程校验</p>
+    </dialog>
+    <script type="module" src="/static/app.js"></script>
+  </body>
+</html>

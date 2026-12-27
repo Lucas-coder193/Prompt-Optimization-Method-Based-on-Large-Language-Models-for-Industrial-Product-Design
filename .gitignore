@@ -137,3 +137,13 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Local studio dependencies, generated files and weights
+node_modules/
+.env
+.env.*
+*.safetensors
+*.onnx
+*.ckpt
+.studio/
+/exports/

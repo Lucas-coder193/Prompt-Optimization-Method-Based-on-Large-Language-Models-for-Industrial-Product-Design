@@ -1,247 +1,105 @@
+"""Optional AUTOMATIC1111 entry point. No WebUI dependencies in the desktop app."""
+
 import copy
-import os
-import openai
+from pathlib import Path
 
-import modules.scripts as scripts
 import gradio as gr
-from modules import images, shared, script_callbacks
-from modules.processing import Processed, process_images
-from modules.shared import state
-import modules.sd_samplers
-from scripts.chatgpt_answers import get_chatgpt_answers
-from scripts.chatgpt_utils import retry_query_chatgpt
-from scripts.template_utils import get_templates
+from modules import scripts, shared
+from modules.processing import Processed, fix_seed, process_images
 
-script_dir = scripts.basedir()
+from studio.batch import plan, variations
+from studio.prompts import NEGATIVE
 
-def on_ui_settings():
-    section = ('chatgpt_utilities', "ChatGPT Utilities")
-    shared.opts.add_option("chatgpt_utilities_api_key", shared.OptionInfo("", "OpenAI API Key", section=section))
+TEMPLATES = Path(scripts.basedir()) / "templates"
+CREATIVITY = ["严谨设计", "结构合理", "概念草图", "未来幻想"]
 
-script_callbacks.on_ui_settings(on_ui_settings)
-
-# 新增: 进入注册一个 gradio blocks 页面，保证 ChatGPT 功能能首次显示
-
-def on_ui_tabs():
-    with gr.Blocks() as demo:
-        gr.Markdown("## 🤖 ChatGPT Utilities Quick Panel")
-        with gr.Row():
-            prompt_box = gr.Textbox(label="ChatGPT Prompt", placeholder="Enter your prompt here", lines=4)
-            out_box = gr.Textbox(label="Response", interactive=False, lines=4)
-
-        def _dummy_respond(text):
-            return f"[模拟响应] 你输入了：{text}"
-
-        prompt_box.change(_dummy_respond, inputs=prompt_box, outputs=out_box)
-
-    return [(demo, "ChatGPT面板", "chatgpt_quick_ui")]
-
-script_callbacks.on_ui_tabs(on_ui_tabs)
 
 class Script(scripts.Script):
     def title(self):
         return "ChatGPT"
 
     def ui(self, is_img2img):
-        try:
-            templates = get_templates(os.path.join(script_dir, "templates"))
-        except Exception as e:
-            print(f"[ChatGPT Utilities] Failed to load templates: {e}")
-            templates = []
+        choices = {p.stem: p for p in sorted(TEMPLATES.glob("*/*.txt"))}
+        default = "工业设计增强提示词"
 
-        with gr.Row():
-            templates_dropdown = gr.Dropdown(
-                label="设计模板类型",
-                choices=[t[0] for t in templates] if templates else ["未发现模板"],
-                value=0,
-                type="index",
-                elem_id="chatgpt_template_dropdown"
-            )
-            precision_dropdown = gr.Dropdown(
-                label="创意程度",
-                choices=["严谨设计", "结构合理", "概念草图", "未来幻想"],
-                value=2,
-                type="index",
+        def template(name):
+            path = choices.get(name)
+            if path is None:
+                return "{prompt}", False, False
+            return (
+                path.read_text(encoding="utf-8").strip(),
+                path.parent.name == "append",
+                "三视图" in name,
             )
 
-        chatgpt_prompt = gr.Textbox(label="设计提示词输入区", placeholder="例如：为年轻用户设计一款可穿戴设备", lines=4)
-
         with gr.Row():
-            chatgpt_batch_count = gr.Number(value=4, label="生成提示数量")
-            chatgpt_append_to_prompt = gr.Checkbox(label="保留原始设计元素", value=False)
-
-        with gr.Row():
-            chatgpt_prepend_prompt = gr.Textbox(label="前缀（如产品类型）", lines=1)
-            chatgpt_append_prompt = gr.Textbox(label="后缀（如设计风格）", lines=1)
-
-        with gr.Row():
-            chatgpt_no_iterate_seed = gr.Checkbox(label="保持设计一致性（不变更随机种子）", value=False)
-            chatgpt_generate_original_prompt = gr.Checkbox(label="也包含原始设计提示", value=False)
-
-        with gr.Row():
-            chatgpt_generate_debug_prompt = gr.Checkbox(label="仅生成提示词，不进行出图", value=False)
-            chatgpt_just_run_prompts = gr.Checkbox(label="使用下方每行一个提示词生成", value=False)
-            chatgpt_generate_three_views = gr.Checkbox(label="为每个产品生成三视图（前/侧/顶视图）", value=False)
-
-        with gr.Row():
-            gr.HTML(
-                '<a href="https://github.com/hallatore/stable-diffusion-webui-chatgpt-utilities" target="_blank" style="text-decoration: underline;">使用说明与范例</a>')
-
-        def apply_template(dropdown_value, prompt, append_to_prompt):
-            if not isinstance(dropdown_value, int):
-                return prompt, append_to_prompt
-
-            if not templates:
-                return prompt, append_to_prompt
-
-            file_path = templates[dropdown_value][1]
-            dir_name = os.path.basename(os.path.dirname(file_path))
-
-            try:
-                with open(file_path, 'r', encoding='utf-8') as file:
-                    template_text = file.read()
-            except Exception as e:
-                print(f"[ChatGPT Utilities] Failed to read template file: {e}")
-                return prompt, append_to_prompt
-
-            return template_text, dir_name.lower() == "append"
-
-        templates_dropdown.change(
-            apply_template,
-            inputs=[templates_dropdown, chatgpt_prompt, chatgpt_append_to_prompt],
-            outputs=[chatgpt_prompt, chatgpt_append_to_prompt]
+            select = gr.Dropdown(label="设计模板", choices=list(choices), value=default)
+            style = gr.Dropdown(label="创意程度", choices=CREATIVITY, value=CREATIVITY[1])
+        text = gr.Textbox(
+            label="设计指令（{prompt} 代表上方正向提示词）", lines=3, value=template(default)[0]
         )
+        with gr.Row():
+            count = gr.Slider(1, 16, step=1, value=1, label="设计方案数")
+            append = gr.Checkbox(label="保留原始设计元素")
+        with gr.Row():
+            prefix = gr.Textbox(label="前缀")
+            suffix = gr.Textbox(label="后缀")
+        lock = gr.Checkbox(label="所有方案使用相同种子")
+        original = gr.Checkbox(label="同时生成原始提示词作为对照")
+        preview = gr.Checkbox(label="只预览提示词，不出图")
+        direct = gr.Checkbox(label="直接出图（每行一个方案，不调用 ChatGPT）")
+        views = gr.Checkbox(label="同一方案生成正、右、顶视图（同组共用种子）")
+        gr.Markdown(
+            "使用本机 Codex 的 ChatGPT 登录。只在本地 WebUI 启用。独立建模请启动项目中的 start.bat。"
+        )
+        select.change(template, inputs=select, outputs=[text, append, views])
+        return [text, style, count, append, prefix, suffix, lock, original, preview, direct, views]
 
-        if templates:
-            init_prompt, init_append = apply_template(0, "", False)
-            chatgpt_prompt.value = init_prompt
-            chatgpt_append_to_prompt.value = init_append
-
-        return [
-            chatgpt_prompt,
-            precision_dropdown,
-            chatgpt_batch_count,
-            chatgpt_append_to_prompt,
-            chatgpt_prepend_prompt,
-            chatgpt_append_prompt,
-            chatgpt_no_iterate_seed,
-            chatgpt_generate_original_prompt,
-            chatgpt_generate_debug_prompt,
-            chatgpt_just_run_prompts,
-            chatgpt_generate_three_views
-        ]
-
-    def run(
-            self,
-            p,
-            chatgpt_prompt,
-            precision_dropdown,
-            chatgpt_batch_count,
-            chatgpt_append_to_prompt,
-            chatgpt_prepend_prompt,
-            chatgpt_append_prompt,
-            chatgpt_no_iterate_seed,
-            chatgpt_generate_original_prompt,
-            chatgpt_generate_debug_prompt,
-            chatgpt_just_run_prompts,
-            chatgpt_generate_three_views
-    ):
-        modules.processing.fix_seed(p)
-
-        openai.api_key = shared.opts.data.get("chatgpt_utilities_api_key", "")
-
-        if openai.api_key == "":
-            raise Exception("OpenAI API Key is not set. Please set it in the settings menu.")
-
-        if (chatgpt_prompt == ""):
-            raise Exception("ChatGPT prompt is empty.")
-
-        if (chatgpt_batch_count < 1):
-            raise Exception("ChatGPT batch count needs to be 1 or higher.")
-
-        temperature = 1.0
-        if (precision_dropdown == 0):
-            temperature = 0.5
-        elif (precision_dropdown == 1):
-            temperature = 1.0
-        elif (precision_dropdown == 2):
-            temperature = 1.25
-        elif (precision_dropdown == 3):
-            temperature = 1.5
-
-        original_prompt = p.prompt[0] if type(p.prompt) == list else p.prompt
-        prompts = []
-
-        if (chatgpt_just_run_prompts):
-            for prompt in chatgpt_prompt.splitlines():
-                prompts.append([prompt, prompt])
+    def run(self, p, text, style, count, append, prefix, suffix, lock, original, preview, direct, views):
+        source = p.prompt[0] if isinstance(p.prompt, list) else p.prompt
+        if direct:
+            subjects = [line.strip() for line in text.splitlines() if line.strip()]
         else:
-            chatgpt_answers = get_chatgpt_answers(chatgpt_prompt, int(chatgpt_batch_count), temperature, original_prompt)
-            chatgpt_prefix = ""
+            if getattr(shared.cmd_opts, "webui_is_non_local", True):
+                raise ValueError("共享 WebUI 禁用本机 Codex，请使用直接出图模式。")
+            subjects = variations(text, int(count), style, source)
+        if append and source:
+            prefix = f"{source}, {prefix}"
+        jobs = plan(subjects, views, prefix, suffix, source if original else "")
+        fix_seed(p)
+        if preview:
+            return Processed(p, [], p.seed, "\n\n".join(prompt for prompt, _ in jobs))
 
-            if len(original_prompt) > 0:
-                if chatgpt_generate_original_prompt:
-                    prompts.append(["", original_prompt])
-
-                if chatgpt_append_to_prompt:
-                    chatgpt_prefix = f"{original_prompt}, "
-
-            if chatgpt_generate_three_views:
-                # 如果启用了三视图生成，确保每个产品生成3个视图的提示词
-                for i, answer in enumerate(chatgpt_answers):
-                    # 为每个设计产品创建前视图、侧视图和顶视图的提示词
-                    # 前视图
-                    front_prompt = f"{chatgpt_prefix}{chatgpt_prepend_prompt}front view, technical drawing of {answer}, detailed engineering diagram with dimensions{chatgpt_append_prompt}"
-                    prompts.append([answer + " (前视图)", front_prompt])
-                    
-                    # 侧视图
-                    side_prompt = f"{chatgpt_prefix}{chatgpt_prepend_prompt}side view, technical drawing of {answer}, detailed engineering diagram with dimensions{chatgpt_append_prompt}"
-                    prompts.append([answer + " (侧视图)", side_prompt])
-                    
-                    # 顶视图
-                    top_prompt = f"{chatgpt_prefix}{chatgpt_prepend_prompt}top view, technical drawing of {answer}, detailed engineering diagram with dimensions{chatgpt_append_prompt}"
-                    prompts.append([answer + " (顶视图)", top_prompt])
-            else:
-                # 标准提示词生成逻辑
-                for answer in chatgpt_answers:
-                    prompts.append([answer, f"{chatgpt_prefix}{chatgpt_prepend_prompt}{answer}{chatgpt_append_prompt}"])
-
-            print(f"Prompts:\r\n" + "\r\n".join([p[1] for p in prompts]) + "\r\n")
-
-            if (chatgpt_generate_debug_prompt):
-                raise Exception("DEBUG - Stopped before image generation.\r\n\r\n" + "\r\n".join([p[1] for p in prompts]))
-
-        p.do_not_save_grid = True
-        state.job_count = 0
-        permutations = 0
-        state.job_count += len(prompts) * p.n_iter
-        permutations += len(prompts)
-
-        print(f"Creating {permutations} image permutations")
-        image_results = []
-        all_prompts = []
-        infotexts = []
-        current_seed = p.seed
-
-        for prompt in prompts:
-            copy_p = copy.copy(p)
-            copy_p.prompt = prompt[1]
-            copy_p.seed = current_seed
-
-            if not chatgpt_no_iterate_seed:
-                current_seed += 1
-
-            proc = process_images(copy_p)
-            temp_grid = images.image_grid(proc.images, p.batch_size)
-            image_results.append(temp_grid)
-
-            all_prompts += proc.all_prompts
-            infotexts += proc.infotexts
-
-        if (len(prompts) > 1):
-            grid = images.image_grid(image_results, p.batch_size)
-            infotexts.insert(0, infotexts[0])
-            image_results.insert(0, grid)
-            images.save_image(grid, p.outpath_grids, "grid", grid=True, p=p)
-
-        return Processed(p, image_results, p.seed, "", all_prompts=all_prompts, infotexts=infotexts)
+        shared.state.job_count = len(jobs) * p.n_iter
+        images, info, positive, negative, seeds, subseeds = [], [], [], [], [], []
+        for i, (prompt, group) in enumerate(jobs):
+            if shared.state.interrupted or getattr(shared.state, "stopping_generation", False):
+                break
+            job = copy.copy(p)
+            job.do_not_save_grid = True
+            job.prompt = prompt
+            job.seed = p.seed if lock else p.seed + group * p.batch_size * p.n_iter
+            if views and not (i == 0 and original and source):
+                neg = p.negative_prompt
+                job.negative_prompt = (
+                    [f"{v}, {NEGATIVE}" for v in neg] if isinstance(neg, list) else f"{neg}, {NEGATIVE}"
+                )
+            result = process_images(job)
+            start = result.index_of_first_image
+            images.extend(result.images[start:])
+            info.extend(result.infotexts[start:])
+            positive.extend(result.all_prompts)
+            negative.extend(result.all_negative_prompts)
+            seeds.extend(result.all_seeds)
+            subseeds.extend(result.all_subseeds)
+        return Processed(
+            p,
+            images,
+            p.seed,
+            info[0] if info else "",
+            all_prompts=positive,
+            all_negative_prompts=negative,
+            all_seeds=seeds,
+            all_subseeds=subseeds,
+            infotexts=info,
+        )

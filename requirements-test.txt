@@ -1,0 +1,2 @@
+-r requirements-studio.txt
+httpx>=0.24,<1
