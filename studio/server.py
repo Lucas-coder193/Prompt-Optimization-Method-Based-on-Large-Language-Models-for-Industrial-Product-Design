@@ -72,6 +72,11 @@ def status():
     return dict(runtime.features(), codex=prompts.signed_in())
 
 
+@app.get("/models")
+def image_models():
+    return runtime.image_models()
+
+
 @app.get("/example")
 def example():
     return FileResponse(DATA / "flask.png")
@@ -129,6 +134,7 @@ def optimize(body: Brief):
 
 
 class Render(Brief):
+    model: Literal["sd15", "z-image", "flux2", "ming"] = "sd15"
     seed: int = Field(ge=0, le=4294967295)
     view: Literal["product", "front", "right", "top"]
 
@@ -137,10 +143,17 @@ class Render(Brief):
 def render(body: Render):
     folder = workspace()
     if not body.text.strip():
-        raise ValueError("请先填写英文提示词。")
+        raise ValueError("请先填写产品提示词。")
     prompt = prompts.view_prompt(body.text, body.view)
-    runtime.run("render", folder, prompt=prompt, negative=prompts.NEGATIVE, seed=body.seed)
-    return {"url": f"/results/{folder.name}/render.png", "prompt": prompt}
+    runtime.run(
+        "render", folder, model=body.model, prompt=prompt, negative=prompts.NEGATIVE, seed=body.seed
+    )
+    return {
+        "url": f"/results/{folder.name}/render.png",
+        "prompt": prompt,
+        "seed": body.seed,
+        "model": body.model,
+    }
 
 
 def decode(source):

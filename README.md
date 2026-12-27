@@ -28,7 +28,7 @@ macOS / Linux 把 Python 路径改为 `.venv/bin/python`。日常可用 `python 
 
 ## 从自己的设计开始
 
-**设计出图**　输入中文需求，例如“一台便携音箱，椭圆铝合金外壳，石墨灰织物面网，顶部一个橙色旋钮”。点击「使用 ChatGPT 优化」后，检查英文描述。也可直接修改英文，不调用任何语言模型。选择角度和种子，点击「生成产品图」。点「用于建模」传入图片，也可在建模页拖入现有 PNG、JPEG、WebP。
+**设计出图**　输入中文需求，例如“一台便携音箱，椭圆铝合金外壳，石墨灰织物面网，顶部一个橙色旋钮”。点击「使用 ChatGPT 优化」后，检查英文描述。也可直接修改英文，不调用任何语言模型。在「出图模型」中选择已就绪的模型，设定角度和种子，点击「生成产品图」。切换模型会保留当前输入，浏览器记住上次选择。点击缩略图可对比本次会话的图片，预览上方标有生成模型、分辨率和种子。点「用于建模」传入图片，也可在建模页拖入现有 PNG、JPEG、WebP。
 
 **图片建模**　默认优先使用 PNG 透明度。纯色底图可调背景容差并检查轮廓。渐变、桌面或强阴影建议先点「智能抠图」，检查细小部件是否保留。单图 AI 默认对不透明图自动抠图。输入限每张 6 MB、1600 万像素。
 
@@ -50,7 +50,35 @@ macOS / Linux 把 Python 路径改为 `.venv/bin/python`。日常可用 `python 
 
 - 工作台由用户点击发起调用，只传递文字需求。调用使用临时目录、只读沙箱和结构化输出，关闭命令执行、插件、子代理和网页搜索。程序不读写账号令牌，也不会回退到按量计费的 API 密钥。
 - 使用受当前 ChatGPT 套餐与 Codex 可用额度限制。请参阅 [Plus 说明](https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus)、[官方登录方式](https://developers.openai.com/codex/auth/)与 [Codex 结构化输出](https://developers.openai.com/codex/noninteractive/)。已验证的本机 CLI 版本为 0.180.0-alpha.5.1，旧 CLI 可能缺少部分参数。
-- 工作台是单人本地工具。不要公网转发、共享本机登录或把密钥放进代码。SD、抠图与建模的图片处理在本地完成。
+- 工作台是单人本地工具。不要公网转发、共享本机登录或把密钥放进代码。出图、抠图与建模的图片处理在本地完成。
+
+### 四个可切换的出图模型
+
+工作台目前提供单张产品图的文生图流程，沿用原有的视角和白色背景提示。四个选项均可独立使用。提示词和种子相同也可能产生截然不同的构图。FLUX.2 的多参考图编辑尚未接入。
+
+| 选择 | 运行配置 | 单独安装权重 |
+| --- | --- | --- |
+| SD 1.5 | 本地单文件检查点，512 × 512，20 步 | 复用整合包 |
+| [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | INT8，768 × 768，8 步 | 12.17 GB |
+| [FLUX.2 Klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) | FP8，768 × 768，4 步 | 10.04 GB |
+| [Ming-Image 0.2 Design](https://huggingface.co/inclusionAI/Ming-Image-0.2-Design) | INT8，1024 × 1024，12 步 | 19.24 GB |
+
+安装新模型需要 Git、Windows 下原 SF3D 整合包的 Python 3.12 及其 CUDA 依赖。脚本将指定版本的 [ComfyUI](https://github.com/Comfy-Org/ComfyUI/tree/3640a9fa3db75e9cfc47a5f6f80e20f0ed6008ed) 和推理依赖安装到 `.studio/engine/`，不会改写原整合包。大模型会按文本编码、采样、图片解码三个阶段依次加载，8 GB 显存机器也需留足系统内存和虚拟内存。Ming 的文本编码器单独约 12.8 GB。
+
+双击 `setup-models.bat` 安装全部新增模型，或按需运行以下任意一条命令。Z-Image 和 FLUX.2 共享 5.63 GB 的 Qwen3 文本编码器，三个模型的权重合计约 35.82 GB，建议预留至少 40 GB 磁盘空间。
+
+```powershell
+.\setup-models.bat z-image
+.\setup-models.bat flux2
+.\setup-models.bat ming
+.\setup-models.bat all --check
+.\setup-models.bat z-image --check --test
+```
+
+- 默认从 ModelScope 下载，追加 `--source huggingface` 可切换来源。文件名、仓库、大小、SHA-256 见 [权重清单](studio/weights.json)。采用 Comfy-Org 拆分权重与 Black Forest Labs 发布的 Klein FP8 权重。请遵守各自模型许可。
+- 下载目录默认为 `.studio/weights/`，可在安装和启动前将 `FORM_WEIGHTS` 设为同一个独立目录。安装中断后再次运行相同命令可续传。分段写入的文件在校验通过后才改名为 `.safetensors`。
+- `--check` 检查引擎和文件哈希，不下载权重。追加 `--test` 会实际调用本机 GPU 出图，结果保存到 `.studio/checks/<模型编号>/render.png`。请在工作台空闲时测试。
+- 界面检测权重大小和引擎标记，自动更新未就绪模型的进度。缺少文件时禁用所选模型的生成按钮，不会代用其他模型。安装脚本、命令和选项仅适用于独立工作台。
 
 ### 复用原整合包
 
@@ -80,7 +108,7 @@ macOS / Linux 把 Python 路径改为 `.venv/bin/python`。日常可用 `python 
 
 独立安装 GPU 后端需自行准备 [ComfyUI](https://github.com/Comfy-Org/ComfyUI)、[Stable Fast 3D](https://github.com/Stability-AI/stable-fast-3d) 的 Python 依赖、纹理烘焙与 UV 扩展，以及有权使用的模型。把 SF3D 代码放到上图的节点路径。推理进程以离线模式读取 Hugging Face 缓存，需要 SF3D、DINOv2 Large 和对应的 OpenCLIP 权重。初次使用智能抠图时，`rembg` 可下载 U²-Net 权重到本机缓存。仓库不分发这些模型和整合包，各自的许可条件仍然适用。
 
-已在 8 GB RTX 4070 Laptop、原有 ComfyUI、PyTorch 2.5.1 + CUDA 12.4 和 SD 1.5 检查点上运行。文生图使用 512 × 512、20 步、DPM++ 2M、Karras、CFG 6。每次推理结束释放子进程，降低常驻显存开销，代价是需要重新加载模型。显存不足时退出其他 GPU 程序并将纹理调到 512。指示灯仅代表检测到登录或相关文件。
+已在 8 GB RTX 4070 Laptop、原有 ComfyUI、PyTorch 2.5.1 + CUDA 12.4 和 SD 1.5 检查点上运行。SD 1.5 使用 512 × 512、20 步、DPM++ 2M、Karras、CFG 6。每次推理结束释放子进程，降低常驻显存开销，代价是需要重新加载模型。显存不足时退出其他 GPU 程序并将纹理调到 512。指示灯仅代表检测到登录或相关文件。
 
 ## 兼容原 Stable Diffusion WebUI
 
@@ -98,4 +126,4 @@ npm ci --ignore-scripts
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-测试覆盖三视图方向、通孔示例、旋转体、底面校正、GLB/STL 单位和保存、输入校验、同源限制、提示词分组与模拟登录。自动测试不调用外部模型。
+测试覆盖三视图方向、通孔示例、旋转体、底面校正、GLB/STL 单位和保存、输入校验、同源限制、提示词分组与模拟登录、模型路由、权重缺失和断点续传。单元测试不下载权重，也不调用外部模型。

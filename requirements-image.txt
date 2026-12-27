@@ -1,0 +1,18 @@
+# Installed with --no-deps into a private overlay on the SF3D Python 3.12 runtime.
+comfy-kitchen==0.2.45
+comfy-aimdo==0.6.2
+transformers==4.57.6
+tokenizers==0.22.2
+huggingface-hub==0.36.0
+safetensors==0.8.0
+pydantic==2.14.4
+pydantic-core==2.50.5
+pydantic-settings==2.16.4
+typing-inspection==0.4.5
+annotated-types==0.8.0
+typing-extensions==4.16.0
+av==19.1.0
+python-dotenv==1.2.5
+simpleeval==1.0.8
+blake3==1.0.12
+einops==0.8.2

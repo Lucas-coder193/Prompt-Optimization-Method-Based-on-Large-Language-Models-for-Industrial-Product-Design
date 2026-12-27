@@ -356,6 +356,29 @@ input[type="range"] {
 #download:hover {
   background: #364150;
 }
+#design h2 label {
+  font: inherit;
+  color: inherit;
+}
+#spec,
+#imageInfo {
+  font-size: 12px;
+  color: var(--sub);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+#imageModel {
+  font-weight: 550;
+}
+#render:disabled {
+  cursor: not-allowed;
+}
+#imageInfo {
+  position: absolute;
+  top: 3%;
+  max-width: 94%;
+  text-align: center;
+}
 #renders {
   display: flex;
   flex-wrap: wrap;

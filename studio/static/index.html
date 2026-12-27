@@ -17,7 +17,7 @@
         >形序 <span>Form Studio</span>
       </div>
       <div class="health">
-        <span id="codex">ChatGPT</span><span id="sd">Stable Diffusion</span><span id="sf3d">SF3D</span>
+        <span id="codex">ChatGPT</span><span id="sd">出图模型</span><span id="sf3d">SF3D</span>
       </div>
       <button class="icon" id="help" title="使用指南" aria-label="使用指南" data-icon="help"></button>
     </header>
@@ -28,12 +28,17 @@
           ><button class="active" data-tab="build" data-icon="box">图片建模</button>
         </nav>
         <section id="design" hidden>
+          <h2><label for="imageModel">出图模型</label><span id="spec"></span></h2>
+          <select id="imageModel" aria-describedby="checkpoint" disabled>
+            <option value="">正在检测本机模型…</option>
+          </select>
+          <p class="hint" id="checkpoint" role="status"></p>
           <h2>设计需求</h2>
           <textarea id="brief" rows="3" maxlength="4000" placeholder="描述产品用途、形态、材质和颜色">
 一只通勤保温瓶，橘色磨砂铝合金瓶身，银色瓶颈，深灰防滑旋盖。</textarea
           >
           <button id="optimize" class="wide" data-icon="spark">使用 ChatGPT 优化</button>
-          <p class="hint">仅点击时通过本机 Codex 发送文字，使用 ChatGPT 额度。也可直接编辑下方英文。</p>
+          <p class="hint">仅优化时发送文字并使用 ChatGPT 额度。也可直接编辑下方提示词。</p>
           <h2>产品提示词</h2>
           <textarea id="prompt" rows="4" maxlength="4000" lang="en">
 A single tall cylindrical insulated water bottle, matte tangerine aluminum body, brushed silver neck, dark graphite screw cap, rubber base</textarea
@@ -58,8 +63,7 @@ A single tall cylindrical insulated water bottle, matte tangerine aluminum body,
                 ></button></div
             ></label>
           </div>
-          <button id="render" class="primary wide" data-icon="image">生成产品图</button>
-          <p class="hint" id="checkpoint"></p>
+          <button id="render" class="primary wide" data-icon="image" disabled>生成产品图</button>
           <div id="renders"></div>
         </section>
         <section id="build">
@@ -150,6 +154,7 @@ A single tall cylindrical insulated water bottle, matte tangerine aluminum body,
           </div>
           <div class="guide">左键旋转　·　滚轮缩放　·　右键平移</div>
           <div id="imageView" hidden>
+            <span id="imageInfo" hidden></span>
             <img alt="当前产品图" />
             <div class="floating">
               <button id="back">返回模型</button><a id="saveImg" download="product.png">保存图片</a
@@ -183,8 +188,8 @@ A single tall cylindrical insulated water bottle, matte tangerine aluminum body,
       <h1>从产品概念到模型</h1>
       <h2>01　设计出图</h2>
       <p>
-        可直接输入英文，或用 ChatGPT
-        把中文需求改写成产品描述。点击生成后，图片留在本机。固定种子有助于对比方案，不能保证多张图的几何一致。
+        选择已就绪的模型，直接输入产品提示词，或用 ChatGPT
+        把中文需求改写成产品描述。切换模型会保留描述、角度和种子。图片在本机生成，点击缩略图可对比历史结果。不同模型使用相同种子也会产生不同构图。
       </p>
       <h2>02　选择合适的建模方式</h2>
       <p>

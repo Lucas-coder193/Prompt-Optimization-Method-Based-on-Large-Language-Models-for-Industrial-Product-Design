@@ -154,7 +154,10 @@ $("undo").onclick = () => {
   inputs();
 };
 $("threshold").oninput = () => ($("level").value = $("threshold").value);
-function preview(url, isMask = false) {
+function preview(url, isMask = false, info = null) {
+  $("imageInfo").hidden = !info;
+  $("imageInfo").textContent = info ? info.caption : "";
+  $("saveImg").download = info ? `Form-${info.model}-${info.seed}.png` : "object.png";
   $("imageView").hidden = false;
   $("imageView").querySelector("img").src = url;
   $("saveImg").href = url;
@@ -189,21 +192,79 @@ $("optimize").onclick = () =>
     $("prompt").value = (await post("optimize", { text: $("brief").value })).prompt;
   });
 $("rand").onclick = () => ($("seed").value = crypto.getRandomValues(new Uint32Array(1))[0]);
+let imageModels = [];
+const selector = $("imageModel");
+function selectedModel() {
+  return imageModels.find((item) => item.id === selector.value);
+}
+function updateModel() {
+  const item = selectedModel();
+  if (!item) return;
+  $("sd").textContent = item.name;
+  $("sd").classList.toggle("ready", item.ready);
+  $("sd").title = item.detail || "本机已就绪";
+  $("render").disabled = !item.ready;
+  $("checkpoint").textContent = item.detail;
+  $("checkpoint").hidden = !item.detail;
+  $("spec").textContent = `${item.size} × ${item.size} · ${item.steps} 步`;
+}
+selector.onchange = () => {
+  updateModel();
+  $("error").hidden = true;
+  localStorage.setItem("form.imageModel", selector.value);
+};
+async function loadModels() {
+  try {
+    const response = await fetch("/models");
+    if (!response.ok) throw new Error();
+    const items = await response.json();
+    if (JSON.stringify(items) !== JSON.stringify(imageModels)) {
+      const previous = selector.value || localStorage.getItem("form.imageModel");
+      imageModels = items;
+      for (const [i, item] of items.entries()) {
+        const option = selector.options[i] || selector.appendChild(document.createElement("option"));
+        const status = item.ready
+          ? "可用"
+          : item.progress > 0 && item.progress < 100
+            ? `权重 ${item.progress}%`
+            : item.pending
+              ? "准备中"
+              : "待安装";
+        option.value = item.id;
+        option.textContent = `${item.name}　·　${status}`;
+      }
+      selector.value =
+        items.find((item) => item.id === previous)?.id ?? items.find((item) => item.ready)?.id ?? "sd15";
+      selector.disabled = false;
+      updateModel();
+    }
+  } catch {
+    $("checkpoint").hidden = false;
+    $("checkpoint").textContent = "检测模型失败，稍后自动重试。";
+    imageModels = [];
+    selector.disabled = $("render").disabled = true;
+  }
+  if (!imageModels.length || imageModels.some((item) => !item.ready)) setTimeout(loadModels, 8000);
+}
 $("render").onclick = () =>
-  task("Stable Diffusion 正在出图", async () => {
+  task(`${selectedModel().name} 正在出图`, async () => {
+    const model = selectedModel();
     const data = await post("render", {
+      model: model.id,
       text: $("prompt").value,
       view: $("angle").value,
       seed: +$("seed").value,
     });
-    preview(data.url);
+    data.caption = `${model.name}　·　${model.size} × ${model.size}　·　种子 ${data.seed}`;
+    preview(data.url, false, data);
     const button = document.createElement("button"),
       img = new Image();
     img.src = data.url;
     img.alt = data.prompt;
     button.append(img);
-    button.title = data.prompt;
-    button.onclick = () => preview(data.url);
+    button.title = data.caption + "\n" + data.prompt;
+    button.setAttribute("aria-label", data.caption);
+    button.onclick = () => preview(data.url, false, data);
     $("renders").prepend(button);
   });
 function download() {
@@ -294,14 +355,14 @@ $("sample").onclick = () => {
 };
 $("help").onclick = () => $("manual").showModal();
 $("close").onclick = () => $("manual").close();
+loadModels();
 fetch("/status")
   .then((r) => r.json())
   .then((data) => {
-    for (const id of ["codex", "sd", "sf3d"]) {
+    for (const id of ["codex", "sf3d"]) {
       $(id).classList.toggle("ready", !!data[id]);
       $(id).title = data[id] ? "已检测到" : "未检测到，请查看使用指南和 README";
     }
-    $("checkpoint").textContent = data.sd || "未检测到本机 SD 模型，可直接上传产品图。";
   })
   .catch(() => error("无法检测运行环境。"));
 inputs();
