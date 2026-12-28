@@ -4,6 +4,15 @@
 
 这是 2024 年大学生创新训练计划《面向工业产品的基于大语言模型的提示词优化生成方法》的独立应用版本。可查看[原插件的历史版本](https://github.com/Lucas-coder193/Prompt-Optimization-Method-Based-on-Large-Language-Models-for-Industrial-Product-Design/tree/089e460ff938adac44df7f5487ca10698b443662)和[早期 3D 工作流](https://github.com/Lucas-coder193/Prompt-Optimization-Method-Based-on-Large-Language-Models-for-Industrial-Product-Design/tree/3D-transform)。
 
+## 保温杯设计对比
+
+设计目标是一只通勤保温杯，搭配哑光橙色铝合金杯身、拉丝银色杯颈、深灰色旋盖和橡胶底座。四个模型使用同一段提示词和随机种子 `42`，各自采用工作台的默认出图参数。点击图片可查看原图。
+
+| SD 1.5 | Z-Image Turbo | FLUX.2 Klein 4B | Ming-Image 0.2 Design |
+| :---: | :---: | :---: | :---: |
+| [![灰色背景下的银色金属保温杯](images/thermos/sd15.png)](images/thermos/sd15.png) | [![圆顶银盖、细颈的橙色保温杯](images/thermos/z-image.png)](images/thermos/z-image.png) | [![银色杯盖、圆肩的橙色保温杯](images/thermos/flux2.png)](images/thermos/flux2.png) | [![深灰旋盖、银色杯颈和黑色底座的橙色保温杯](images/thermos/ming.png)](images/thermos/ming.png) |
+| 512 × 512 · 20 步 | 768 × 768 · 8 步 | 768 × 768 · 4 步 | 1024 × 1024 · 12 步 |
+
 ## 用两分钟试一下
 
 1. Windows 已有原整合包时，按下方目录摆放，双击 `start.bat`。默认网址为 [127.0.0.1:8765](http://127.0.0.1:8765/)，端口冲突时以终端显示为准。首次安装前端依赖需要 Node.js 和 npm。
