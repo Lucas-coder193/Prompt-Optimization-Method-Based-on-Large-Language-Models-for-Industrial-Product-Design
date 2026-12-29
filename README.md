@@ -4,6 +4,10 @@
 
 这是 2024 年大学生创新训练计划《面向工业产品的基于大语言模型的提示词优化生成方法》的独立应用版本。可查看[原插件的历史版本](https://github.com/Lucas-coder193/FormStudio/tree/089e460ff938adac44df7f5487ca10698b443662)和[早期 3D 工作流](https://github.com/Lucas-coder193/FormStudio/tree/3D-transform)。
 
+## 工作台预览
+
+[![形序工作台：左侧为旋转体建模参数与参考轮廓，右侧为随行保温瓶的 3D 预览](images/workbench.png)](images/workbench.png)
+
 ## 保温杯设计对比
 
 设计目标是一只通勤保温杯，搭配哑光橙色铝合金杯身、拉丝银色杯颈、深灰色旋盖和橡胶底座。四个模型使用同一段提示词和随机种子 `42`，各自采用工作台的默认出图参数。点击图片可查看原图。
